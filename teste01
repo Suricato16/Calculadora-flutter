@@ -1,0 +1,196 @@
+import 'dart:io';
+
+double avaliar(String expressao) {
+  validarExpressao(expressao);
+  List<String> posfixa = infixaParaPosfixa(expressao);
+  return calcularPosfixa(posfixa);
+}
+void main() {
+  while (true) {
+    print("\nDigite uma expressão matemática (ou digite 'sair' para encerrar):");
+    String? input = stdin.readLineSync();
+
+    if (input == null) continue;
+
+    if (input.toLowerCase() == "sair") {
+      print("Programa encerrado.");
+      break;
+    }
+
+    if (input.trim().isEmpty) {
+      print("Expressão vazia.");
+      continue;
+    }
+
+    try {
+      double resultado = avaliar(input);
+      print("Resultado: $resultado");
+    } catch (e) {
+      print("Erro: $e");
+      print("Reiniciando...\n");
+    }
+  }
+}
+
+double avaliar1(String expressao) {
+  validarExpressao(expressao);
+  List<String> posfixa = infixaParaPosfixa(expressao);
+  return calcularPosfixa(posfixa);
+}
+
+void validarExpressao(String expressao) {
+  String limpa = expressao.replaceAll(" ", "");
+
+  if (limpa.isEmpty) {
+    throw Exception("Expressão vazia.");
+  }
+
+  if (ehOperador(limpa[0]) || ehOperador(limpa[limpa.length - 1])) {
+    throw Exception("Expressão incompleta.");
+  }
+
+  int parenteses = 0;
+  String ultimo = "";
+  bool pontoNoNumero = false;
+
+  for (int i = 0; i < limpa.length; i++) {
+    String atual = limpa[i];
+
+    if (!RegExp(r'[0-9+\-*/().]').hasMatch(atual)) {
+      throw Exception("Caractere inválido: $atual");
+    }
+
+    if (atual == ".") {
+      if (pontoNoNumero) {
+        throw Exception("Número mal formatado.");
+      }
+      pontoNoNumero = true;
+    } else if (!RegExp(r'[0-9]').hasMatch(atual)) {
+      pontoNoNumero = false;
+    }
+
+    if (ehOperador(atual) && ehOperador(ultimo)) {
+      throw Exception("Operadores consecutivos não permitidos.");
+    }
+
+    if (atual == "(") parenteses++;
+    if (atual == ")") parenteses--;
+
+    if (parenteses < 0) {
+      throw Exception("Parênteses incorretos.");
+    }
+
+    ultimo = atual;
+  }
+
+  if (parenteses != 0) {
+    throw Exception("Parênteses não balanceados.");
+  }
+}
+
+List<String> infixaParaPosfixa(String expressao) {
+  List<String> saida = [];
+  List<String> operadores = [];
+  String numero = "";
+
+  for (int i = 0; i < expressao.length; i++) {
+    String c = expressao[i];
+
+    if (RegExp(r'[0-9.]').hasMatch(c)) {
+      numero += c;
+    } else {
+      if (numero.isNotEmpty) {
+        saida.add(numero);
+        numero = "";
+      }
+
+      if (c == " ") continue;
+
+      if (c == "(") {
+        operadores.add(c);
+      } else if (c == ")") {
+        while (operadores.isNotEmpty && operadores.last != "(") {
+          saida.add(operadores.removeLast());
+        }
+
+        if (operadores.isEmpty) {
+          throw Exception("Parênteses incorretos.");
+        }
+
+        operadores.removeLast();
+      } else if (ehOperador(c)) {
+        while (operadores.isNotEmpty &&
+            precedencia(operadores.last) >= precedencia(c)) {
+          saida.add(operadores.removeLast());
+        }
+        operadores.add(c);
+      }
+    }
+  }
+
+  if (numero.isNotEmpty) {
+    saida.add(numero);
+  }
+
+  while (operadores.isNotEmpty) {
+    if (operadores.last == "(") {
+      throw Exception("Parênteses incorretos.");
+    }
+    saida.add(operadores.removeLast());
+  }
+
+  return saida;
+}
+
+double calcularPosfixa(List<String> tokens) {
+  List<double> pilha = [];
+
+  for (String token in tokens) {
+    if (double.tryParse(token) != null) {
+      pilha.add(double.parse(token));
+    } else {
+      if (pilha.length < 2) {
+        throw Exception("Expressão inválida.");
+      }
+
+      double b = pilha.removeLast();
+      double a = pilha.removeLast();
+
+      switch (token) {
+        case "+":
+          pilha.add(a + b);
+          break;
+        case "-":
+          pilha.add(a - b);
+          break;
+        case "*":
+          pilha.add(a * b);
+          break;
+        case "/":
+          if (b == 0) {
+            throw Exception("Divisão por zero.");
+          }
+          pilha.add(a / b);
+          break;
+        default:
+          throw Exception("Operador inválido.");
+      }
+    }
+  }
+
+  if (pilha.length != 1) {
+    throw Exception("Expressão inválida.");
+  }
+
+  return pilha.first;
+}
+
+bool ehOperador(String c) {
+  return c == "+" || c == "-" || c == "*" || c == "/";
+}
+
+int precedencia(String operador) {
+  if (operador == "+" || operador == "-") return 1;
+  if (operador == "*" || operador == "/") return 2;
+  return 0;
+}
